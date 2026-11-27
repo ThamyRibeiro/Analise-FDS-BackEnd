@@ -1,0 +1,13 @@
+[
+  {
+    "case_id": "exemplo-sintetico-crz-010-001",
+    "rule_id": "FDS-CRZ-010",
+    "expected_status": "revisao_humana",
+    "evidence": [
+      {
+        "page": 3,
+        "text": "Exemplo sintético: composição sem informação suficiente para conclusão."
+      }
+    ]
+  }
+]

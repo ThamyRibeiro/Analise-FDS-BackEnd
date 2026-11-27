@@ -1,0 +1,77 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fds-validator-api"
+version = "0.1.0"
+description = "Backend para validação efêmera de FDS conforme regras versionadas da ABNT NBR 14725:2023."
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "alembic>=1.18,<2",
+    "asyncpg>=0.31,<1",
+    "email-validator>=2.3,<3",
+    "fastapi>=0.115,<1",
+    "fonttools>=4.60,<5",
+    "pillow>=11,<13",
+    "pypdf>=6.0,<7",
+    "pypdfium2>=5.13,<6",
+    "pwdlib[argon2]>=0.3,<1",
+    "pyjwt[crypto]>=2.10,<3",
+    "pydantic-settings>=2.7,<3",
+    "python-multipart>=0.0.20,<1",
+    "sqlalchemy>=2.0,<3",
+    "uvicorn[standard]>=0.34,<1",
+]
+
+[dependency-groups]
+dev = [
+    "aiosqlite>=0.22,<1",
+    "httpx2>=2,<3",
+    "mypy>=1.15,<2",
+    "pytest>=9.0.3,<10",
+    "pytest-asyncio>=1.3,<2",
+    "pytest-cov>=6,<8",
+    "ruff>=0.11,<1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+addopts = [
+    "--strict-config",
+    "--strict-markers",
+    "--cov=app",
+    "--cov-report=term-missing",
+    "--cov-fail-under=100",
+]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+concurrency = ["greenlet", "thread"]
+data_file = ".pytest_cache/.coverage"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "SIM", "UP"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["app", "tests"]
+plugins = ["pydantic.mypy"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true

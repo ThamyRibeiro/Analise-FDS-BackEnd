@@ -1,0 +1,95 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fds_validator}
+      POSTGRES_USER: ${POSTGRES_USER:-fds_validator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    mem_limit: 128m
+    cpus: 0.20
+    pids_limit: 64
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  migrate:
+    image: analise-fds-api:latest
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      FDS_ENVIRONMENT: production
+      FDS_COOKIE_SECURE: "true"
+      FDS_DATABASE_URL: ${FDS_DATABASE_URL:?Defina FDS_DATABASE_URL}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./secrets:/app/secrets:ro
+    mem_limit: 96m
+    cpus: 0.20
+    pids_limit: 32
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    image: analise-fds-api:latest
+    build:
+      context: .
+    environment:
+      FDS_ENVIRONMENT: production
+      FDS_LOG_LEVEL: INFO
+      FDS_DOCS_ENABLED: "false"
+      FDS_DATABASE_URL: ${FDS_DATABASE_URL:?Defina FDS_DATABASE_URL}
+      FDS_JWT_PRIVATE_KEY_PATH: /app/secrets/jwt-private.pem
+      FDS_JWT_PUBLIC_KEY_PATH: /app/secrets/jwt-public.pem
+      FDS_COOKIE_SECURE: "true"
+      FDS_COOKIE_SAMESITE: lax
+      FDS_CORS_ORIGINS: ${FDS_CORS_ORIGINS:?Defina FDS_CORS_ORIGINS}
+      FDS_CORS_ALLOW_ALL: ${FDS_CORS_ALLOW_ALL:-false}
+      FDS_AUTH_RATE_LIMIT_REQUESTS: ${FDS_AUTH_RATE_LIMIT_REQUESTS:-10}
+      FDS_AUTH_RATE_LIMIT_WINDOW_SECONDS: ${FDS_AUTH_RATE_LIMIT_WINDOW_SECONDS:-60}
+      FDS_ANALYSIS_RATE_LIMIT_REQUESTS: ${FDS_ANALYSIS_RATE_LIMIT_REQUESTS:-5}
+      FDS_ANALYSIS_RATE_LIMIT_WINDOW_SECONDS: ${FDS_ANALYSIS_RATE_LIMIT_WINDOW_SECONDS:-60}
+      FDS_ANALYSIS_CONCURRENCY_LIMIT: "1"
+      FDS_PDF_MAX_SIZE_BYTES: "52428800"
+      FDS_PDF_MAX_PAGES: "100"
+      FDS_ANALYSIS_TIMEOUT_SECONDS: "60"
+      FDS_OCR_ENABLED: "true"
+      FDS_AI_ENABLED: "false"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${FDS_HOST_PORT:?Defina FDS_HOST_PORT}:8000"
+    volumes:
+      - ./secrets:/app/secrets:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    mem_limit: 384m
+    cpus: 0.80
+    pids_limit: 128
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/ready', timeout=2)"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  postgres_data:
